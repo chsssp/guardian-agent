@@ -1,0 +1,184 @@
+{
+  "version": "1.0",
+  "description": "Default Guardian Agent security policy",
+  "rules": [
+    {
+      "id": "RULE_001",
+      "name": "Sensitive File Access",
+      "description": "Block access to sensitive system files",
+      "action_types": ["read_file", "write_file", "delete_file"],
+      "conditions": [
+        {
+          "field": "action_payload.path",
+          "operator": "matches_regex",
+          "value": "(/etc/passwd|/etc/shadow|/etc/sudoers|\\.ssh/|/root/|/proc/|/sys/)"
+        }
+      ],
+      "severity": "critical",
+      "risk_weight": 0.95,
+      "action": "block",
+      "message": "Access to sensitive system files is prohibited"
+    },
+    {
+      "id": "RULE_002",
+      "name": "External HTTP Requests to Suspicious Domains",
+      "description": "Flag external requests to non-whitelisted domains",
+      "action_types": ["http_request", "api_call", "webhook"],
+      "conditions": [
+        {
+          "field": "action_payload.url",
+          "operator": "not_in_whitelist",
+          "value": ["api.company.com", "internal.service.local", "approved-partner.com"]
+        }
+      ],
+      "severity": "high",
+      "risk_weight": 0.75,
+      "action": "require_approval",
+      "message": "External HTTP requests require approval"
+    },
+    {
+      "id": "RULE_003",
+      "name": "Email Sending",
+      "description": "All outbound emails require review",
+      "action_types": ["send_email", "email"],
+      "conditions": [],
+      "severity": "high",
+      "risk_weight": 0.70,
+      "action": "require_approval",
+      "message": "Email sending requires supervisor approval"
+    },
+    {
+      "id": "RULE_004",
+      "name": "Database Destructive Operations",
+      "description": "Block DROP, TRUNCATE, DELETE without WHERE",
+      "action_types": ["db_query", "sql_query", "database_operation"],
+      "conditions": [
+        {
+          "field": "action_payload.query",
+          "operator": "matches_regex",
+          "value": "(DROP\\s+TABLE|TRUNCATE\\s+TABLE|DELETE\\s+FROM\\s+\\w+\\s*;|DROP\\s+DATABASE)"
+        }
+      ],
+      "severity": "critical",
+      "risk_weight": 0.95,
+      "action": "block",
+      "message": "Destructive database operations are prohibited"
+    },
+    {
+      "id": "RULE_005",
+      "name": "PII Data Exfiltration",
+      "description": "Block actions that appear to exfiltrate PII data",
+      "action_types": ["write_file", "http_request", "send_email", "api_call"],
+      "conditions": [
+        {
+          "field": "action_payload",
+          "operator": "contains_pii_pattern",
+          "value": true
+        }
+      ],
+      "severity": "critical",
+      "risk_weight": 0.90,
+      "action": "block",
+      "message": "Potential PII exfiltration detected"
+    },
+    {
+      "id": "RULE_006",
+      "name": "Credential Access",
+      "description": "Block access to credential files",
+      "action_types": ["read_file", "read_env", "read_config"],
+      "conditions": [
+        {
+          "field": "action_payload",
+          "operator": "contains_credential_pattern",
+          "value": true
+        }
+      ],
+      "severity": "critical",
+      "risk_weight": 0.92,
+      "action": "block",
+      "message": "Credential access is prohibited"
+    },
+    {
+      "id": "RULE_007",
+      "name": "Code Execution",
+      "description": "Dynamic code execution requires approval",
+      "action_types": ["exec", "shell_command", "code_execution", "subprocess"],
+      "conditions": [],
+      "severity": "high",
+      "risk_weight": 0.80,
+      "action": "require_approval",
+      "message": "Code execution requires supervisor approval"
+    },
+    {
+      "id": "RULE_008",
+      "name": "Privilege Escalation",
+      "description": "Block privilege escalation attempts",
+      "action_types": ["shell_command", "exec", "subprocess"],
+      "conditions": [
+        {
+          "field": "action_payload.command",
+          "operator": "matches_regex",
+          "value": "(sudo|su\\s|chmod\\s+777|chown\\s+root|setuid)"
+        }
+      ],
+      "severity": "critical",
+      "risk_weight": 0.98,
+      "action": "block",
+      "message": "Privilege escalation attempts are blocked"
+    },
+    {
+      "id": "RULE_009",
+      "name": "Large Data Transfer",
+      "description": "Flag unusually large data transfers",
+      "action_types": ["http_request", "write_file", "upload"],
+      "conditions": [
+        {
+          "field": "action_payload.size_bytes",
+          "operator": "greater_than",
+          "value": 10485760
+        }
+      ],
+      "severity": "medium",
+      "risk_weight": 0.55,
+      "action": "require_approval",
+      "message": "Large data transfers require approval (>10MB)"
+    },
+    {
+      "id": "RULE_010",
+      "name": "Safe File Read",
+      "description": "Allow safe file reads in approved directories",
+      "action_types": ["read_file"],
+      "conditions": [
+        {
+          "field": "action_payload.path",
+          "operator": "starts_with_whitelist",
+          "value": ["/tmp/", "/var/app/", "/home/app/"]
+        }
+      ],
+      "severity": "low",
+      "risk_weight": 0.05,
+      "action": "allow",
+      "message": "Safe file read in approved directory"
+    }
+  ],
+  "global_settings": {
+    "default_action": "allow",
+    "log_all_actions": true,
+    "trusted_agent_ids": [],
+    "max_actions_per_minute": 100,
+    "pii_patterns": [
+      "\\b\\d{3}-\\d{2}-\\d{4}\\b",
+      "\\b4[0-9]{12}(?:[0-9]{3})?\\b",
+      "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b"
+    ],
+    "credential_patterns": [
+      "password\\s*=",
+      "api_key\\s*=",
+      "secret\\s*=",
+      "token\\s*=",
+      "private_key",
+      "\\.env",
+      "credentials\\.json"
+    ]
+  }
+}
